@@ -47,6 +47,40 @@ fn omarchy_farben_laden() -> Option<HashMap<String, egui::Color32>> {
     Some(colors)
 }
 
+// sRGB-Kanal [0..=255] → linearer Wert [0..=1]
+fn srgb_zu_linear(kanal: u8) -> f32 {
+    let x = kanal as f32 / 255.0;
+    if x <= 0.04045 { x / 12.92 } else { ((x + 0.055) / 1.055).powf(2.4) }
+}
+
+// Linearer Wert [0..=1] → sRGB-Kanal [0..=255]
+fn linear_zu_srgb(x: f32) -> u8 {
+    let v = if x <= 0.0031308 { x * 12.92 } else { 1.055 * x.powf(1.0 / 2.4) - 0.055 };
+    (v.clamp(0.0, 1.0) * 255.0).round() as u8
+}
+
+/// WCAG-konforme relative Luminanz [0..=1].
+fn luminanz(c: egui::Color32) -> f32 {
+    let [r, g, b, _] = c.to_array();
+    0.2126 * srgb_zu_linear(r) + 0.7152 * srgb_zu_linear(g) + 0.0722 * srgb_zu_linear(b)
+}
+
+/// Linearer Farbmix im sRGB-linearen Raum. t=0 → a, t=1 → b.
+fn mischen(a: egui::Color32, b: egui::Color32, t: f32) -> egui::Color32 {
+    let [ar, ag, ab, _] = a.to_array();
+    let [br, bg, bb, _] = b.to_array();
+    let t = t.clamp(0.0, 1.0);
+    let kanal = |x: u8, y: u8| {
+        linear_zu_srgb(srgb_zu_linear(x) * (1.0 - t) + srgb_zu_linear(y) * t)
+    };
+    egui::Color32::from_rgb(kanal(ar, br), kanal(ag, bg), kanal(ab, bb))
+}
+
+/// true, wenn die Farbe eher hell wirkt [Luminanz > 0.5].
+fn ist_hell(c: egui::Color32) -> bool {
+    luminanz(c) > 0.5
+}
+
 // ── Theme ──────────────────────────────────────────────────────────────────
 
 #[derive(Clone, Copy, PartialEq)]
@@ -766,46 +800,68 @@ impl eframe::App for UtopiaApp {
                 ctx.set_visuals(visuals);
             }
             Theme::Omarchy => {
-                let mut visuals = egui::Visuals::dark();
                 if let Some(colors) = omarchy_farben_laden() {
-                    if let Some(bg) = colors.get("background") {
-                        visuals.panel_fill = *bg;
-                        visuals.window_fill = *bg;
-                        visuals.extreme_bg_color = *bg;
-                        visuals.widgets.noninteractive.bg_fill = *bg;
-                        visuals.widgets.inactive.bg_fill = *bg;
-                        visuals.widgets.active.bg_fill = *bg;
-                        visuals.widgets.open.bg_fill = *bg;
+                    let bg     = colors.get("background").copied().unwrap_or(egui::Color32::from_rgb(26, 27, 37));
+                    let fg     = colors.get("foreground").copied().unwrap_or(egui::Color32::from_gray(200));
+                    let accent = colors.get("accent")    .copied().unwrap_or(egui::Color32::from_rgb(122, 162, 247));
+
+                    // Light/Dark-Basis nach Hintergrund-Helligkeit wählen.
+                    let mut visuals = if ist_hell(bg) {
+                        egui::Visuals::light()
+                    } else {
+                        egui::Visuals::dark()
+                    };
+
+                    // Flächenfarben direkt aus colors.toml — auch Widget-Flächen auf bg,
+                    // damit die App sich nahtlos ins Desktop-Theme einfügt.
+                    visuals.panel_fill = bg;
+                    visuals.window_fill = bg;
+                    visuals.extreme_bg_color = bg;
+                    visuals.widgets.noninteractive.bg_fill = bg;
+                    visuals.widgets.inactive.bg_fill = bg;
+                    visuals.widgets.active.bg_fill = bg;
+                    visuals.widgets.open.bg_fill = bg;
+
+                    // Primärtext folgt dem foreground der Theme-Datei.
+                    visuals.widgets.noninteractive.fg_stroke = egui::Stroke::new(1.0, fg);
+                    self.label_color = Some(fg);
+                    self.input_text_color = Some(fg);
+
+                    // Trennlinien zwischen Bereichen aus fg/bg-Blend.
+                    // inactive/hovered/active/open.bg_stroke bleiben auf egui-Default,
+                    // damit Textfelder und Buttons keinen expliziten Rahmen bekommen.
+                    let trenn = mischen(bg, fg, 0.18);
+                    visuals.widgets.noninteractive.bg_stroke = egui::Stroke::new(1.0, trenn);
+
+                    // Interaktive Widgets: Akzent als Strich.
+                    let akzent_strich = egui::Stroke::new(1.0, accent);
+                    visuals.widgets.inactive.fg_stroke = akzent_strich;
+                    visuals.widgets.hovered.fg_stroke  = akzent_strich;
+                    visuals.widgets.active.fg_stroke   = akzent_strich;
+                    visuals.widgets.open.fg_stroke     = akzent_strich;
+
+                    // Selektion direkt aus colors.toml, sonst Akzent.
+                    visuals.selection.bg_fill = colors
+                        .get("selection_background")
+                        .copied()
+                        .unwrap_or(accent);
+                    if let Some(sel_fg) = colors.get("selection_foreground").copied() {
+                        visuals.selection.stroke = egui::Stroke::new(1.0, sel_fg);
                     }
-                    if let Some(fg) = colors.get("foreground") {
-                        let fg_stroke = egui::Stroke::new(1.0, *fg);
-                        visuals.widgets.noninteractive.fg_stroke = fg_stroke;
-                        self.label_color = Some(*fg);
-                        self.input_text_color = Some(*fg);
-                    }
-                    if let Some(accent) = colors.get("accent") {
-                        let stroke = egui::Stroke::new(1.0, *accent);
-                        visuals.widgets.inactive.fg_stroke = stroke;
-                        visuals.widgets.hovered.fg_stroke = stroke;
-                        visuals.widgets.active.fg_stroke = stroke;
-                        visuals.widgets.open.fg_stroke = stroke;
-                        visuals.widgets.inactive.bg_stroke = stroke;
-                        visuals.widgets.hovered.bg_stroke = stroke;
-                        visuals.widgets.active.bg_stroke = stroke;
-                        visuals.widgets.open.bg_stroke = stroke;
-                        visuals.selection.bg_fill = *accent;
-                        visuals.hyperlink_color = *accent;
-                        visuals.widgets.hovered.bg_fill = accent.linear_multiply(0.3);
-                    }
-                    if let Some(color8) = colors.get("color8") {
-                        visuals.widgets.noninteractive.bg_stroke =
-                            egui::Stroke::new(1.0, *color8);
-                    }
+
+                    visuals.hyperlink_color = accent;
+
+                    // Hover-Fläche dezent mit Akzent tönen [funktioniert für hell und dunkel].
+                    visuals.widgets.hovered.bg_fill = mischen(bg, accent, 0.20);
+
+                    ctx.set_visuals(visuals);
                 } else {
+                    // Fallback, wenn ~/.config/omarchy/current/theme/colors.toml fehlt.
+                    let mut visuals = egui::Visuals::dark();
                     visuals.panel_fill = egui::Color32::from_rgb(26, 27, 37);
                     visuals.window_fill = egui::Color32::from_rgb(26, 27, 37);
+                    ctx.set_visuals(visuals);
                 }
-                ctx.set_visuals(visuals);
             }
         }
 

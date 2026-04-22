@@ -4,7 +4,7 @@
 **Web:** [www.marcelzimmer.de](https://www.marcelzimmer.de)<br>
 **X:** [@marcelzimmer](https://x.com/marcelzimmer)<br>
 **GitHub:** [@marcelzimmer](https://github.com/marcelzimmer)<br>
-**Version:** 1.0.0<br>
+**Version:** 1.0.1<br>
 **Sprache:** Rust<br>
 **Lizenz:** MIT<br>
 **Original:** Rolf Jäger, LOCOMOTIVE BASIC 1.0, CPC 464, CPC Sonderheft 1/86
@@ -358,13 +358,17 @@ Meldungen) werden in der Theme-Farbe dargestellt.
 Die Funktion `omarchy_farben_laden` liest TOML-Zeilen der Form
 `key = "#rrggbb"` aus `~/.config/omarchy/current/theme/colors.toml` ein.
 
-| TOML-Schlüssel | Verwendung in der App             |
-|----------------|-----------------------------------|
-| `background`   | Fensterhintergrund                |
-| `cursor`       | Farbe der inaktiven Schriften     |
-| `accent`       | Buttons, Auswahl, Hover-Effekte   |
-| `color3`       | Labels und Meldungen              |
-| `color2`       | Eingabetext in Textfeldern        |
+| TOML-Schlüssel         | Verwendung in der App                            |
+|------------------------|--------------------------------------------------|
+| `background`           | Fenster- und Widget-Hintergrund                  |
+| `foreground`           | Labels, Meldungen, Eingabetext                   |
+| `accent`               | Buttons, Selektion, Hyperlinks, Hover-Tönung     |
+| `selection_background` | Hintergrund für Textauswahl [Fallback: accent]   |
+| `selection_foreground` | Textfarbe für Textauswahl                        |
+
+Trennlinien und Hover-Flächen werden aus einem WCAG-konformen Blend zwischen `foreground` und `background` abgeleitet. Der Basis-Modus [hell/dunkel] folgt automatisch der Luminanz des Hintergrunds.
+
+Damit sieht die App bei jedem aktuellen und zukünftigen Omarchy-Theme sauber aus, ohne dass pro Theme eine eigene Farbdatei nötig ist.
 
 Das Omarchy-Theme wird nur angeboten, wenn die Konfigurationsdatei
 gefunden wurde.
@@ -533,4 +537,4 @@ MZ-UTOPIA steht unter der **MIT-Lizenz**. Der vollständige Lizenztext befindet 
 
 ---
 
-*Diese README wurde am 17.04.2026 erstellt und zuletzt am 17.04.2026 aktualisiert (Version 1.0.0).*
+*Diese README wurde am 17.04.2026 erstellt und zuletzt am 22.04.2026 aktualisiert [Version 1.0.1].*

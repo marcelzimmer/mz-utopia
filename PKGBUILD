@@ -1,8 +1,8 @@
 # Maintainer: Marcel Zimmer <https://www.marcelzimmer.de>
 pkgname=mz-utopia
-pkgver=1.0.0
+pkgver=1.0.1
 pkgrel=1
-pkgdesc="HAMURABI-Strategiespiel – Rust-Port des klassischen CPC-464-Klassikers"
+pkgdesc="HAMURABI-Strategiespiel – Rust-Port des CPC-464-Klassikers"
 arch=('x86_64')
 url="https://github.com/marcelzimmer/mz-utopia"
 license=('MIT')
