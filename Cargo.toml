@@ -3,7 +3,10 @@ name = "mz-utopia"
 version = "1.0.1"
 edition = "2021"
 authors = ["Marcel Zimmer"]
+description = "MZ-UTOPIA - Das Hamurabi-Strategiespiel"
 license = "MIT"
+repository = "https://github.com/marcelzimmer/mz-utopia"
+homepage = "https://www.marcelzimmer.de"
 
 [profile.release]
 opt-level = "z"
